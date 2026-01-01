@@ -87,150 +87,129 @@ function guard(expectedRole) {
    MANUFACTURER ACTIONS
 ========================= */
 
-function addDrug() {
-  guard(ROLES.MANUFACTURER);
-
-  const name = drugName.value.trim();
-  const batch = batchNo.value.trim();
-  const pid = productId.value.trim();
+async function addDrug() {
+  const name = document.getElementById("drugName").value;
+  const batch = document.getElementById("batchNo").value;
+  const pid = document.getElementById("productId").value;
 
   if (!name || !batch || !pid) {
-    alert("All fields are required");
+    alert("Please fill all fields");
     return;
   }
 
-  const db = getStore();
+  try {
+    const response = await fetch(`${BACKEND_URL}/api/drug/register`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        productId: pid,
+        name: name,
+        batch: batch
+      })
+    });
 
-  if (db[pid]) {
-    alert("Drug with this Product ID already exists");
-    return;
+    const data = await response.json();
+
+    if (!response.ok) {
+      alert(data.message);
+      return;
+    }
+
+    alert("Drug registered successfully via backend!");
+  } catch (error) {
+    alert("Backend not reachable");
+    console.error(error);
   }
-
-  db[pid] = {
-    productId: pid,
-    name,
-    batch,
-    owner: ROLES.MANUFACTURER,
-    stage: STAGES.MANUFACTURED,
-    events: [
-      {
-        stage: STAGES.MANUFACTURED,
-        actor: "Manufacturer",
-        time: now(),
-        tx: txHash()
-      }
-    ]
-  };
-
-  saveStore(db);
-  alert("Drug registered and written to blockchain ledger");
 }
+
 
 /* =========================
    DISTRIBUTOR ACTIONS
 ========================= */
 
-function sendToRetailer(pid) {
-  guard(ROLES.DISTRIBUTOR);
+async function sendToRetailer(pid) {
+  try {
+    const response = await fetch(`${BACKEND_URL}/api/drug/distribute`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ productId: pid })
+    });
 
-  const db = getStore();
-  const drug = db[pid];
+    const data = await response.json();
 
-  if (!drug) {
-    alert("Invalid Product ID");
-    return;
+    if (!response.ok) {
+      alert(data.message);
+      return;
+    }
+
+    alert("Drug distributed successfully via backend!");
+  } catch (err) {
+    alert("Backend error");
   }
-
-  if (drug.stage !== STAGES.MANUFACTURED) {
-    alert("Drug is not ready for distribution");
-    return;
-  }
-
-  drug.stage = STAGES.DISTRIBUTED;
-  drug.owner = ROLES.DISTRIBUTOR;
-  drug.events.push({
-    stage: STAGES.DISTRIBUTED,
-    actor: "Distributor",
-    time: now(),
-    tx: txHash()
-  });
-
-  saveStore(db);
-  alert("Drug transferred to retailer");
 }
+
 
 /* =========================
    RETAILER ACTIONS
 ========================= */
 
-function markAsSold(pid) {
-  guard(ROLES.RETAILER);
+async function markAsSold(pid) {
+  try {
+    const response = await fetch(`${BACKEND_URL}/api/drug/sell`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ productId: pid })
+    });
 
-  const db = getStore();
-  const drug = db[pid];
+    const data = await response.json();
 
-  if (!drug) {
-    alert("Invalid Product ID");
-    return;
+    if (!response.ok) {
+      alert(data.message);
+      return;
+    }
+
+    alert("Drug marked as sold via backend!");
+  } catch (err) {
+    alert("Backend error");
   }
-
-  if (drug.stage !== STAGES.DISTRIBUTED) {
-    alert("Drug has not been distributed yet");
-    return;
-  }
-
-  drug.stage = STAGES.SOLD;
-  drug.owner = ROLES.RETAILER;
-  drug.events.push({
-    stage: STAGES.SOLD,
-    actor: "Retailer",
-    time: now(),
-    tx: txHash()
-  });
-
-  saveStore(db);
-  alert("Drug marked as sold (final blockchain state)");
 }
+
 
 /* =========================
    CONSUMER VERIFICATION
 ========================= */
 
-function verifyDrug() {
-  const pid = document.getElementById("pid").value.trim();
+async function verifyDrug() {
+  const pid = document.getElementById("pid").value;
   const result = document.getElementById("result");
 
-  const db = getStore();
-  const drug = db[pid];
+  try {
+    const response = await fetch(`${BACKEND_URL}/api/drug/${pid}`);
+    const drug = await response.json();
 
-  if (!drug) {
+    if (!response.ok) {
+      result.innerHTML = "<div class='status error'>❌ Counterfeit Drug</div>";
+      return;
+    }
+
+    let historyHtml = drug.history
+      .map(h => `<li>${h.stage} - ${h.time}</li>`)
+      .join("");
+
     result.innerHTML = `
-      <div class="status error">
-        ❌ Counterfeit or Invalid Drug
-      </div>`;
-    return;
+      <div class="status success">✅ Genuine Drug</div>
+      <p><b>Name:</b> ${drug.name}</p>
+      <p><b>Batch:</b> ${drug.batch}</p>
+      <p><b>Status:</b> ${drug.status}</p>
+      <ul>${historyHtml}</ul>
+    `;
+  } catch (err) {
+    result.innerHTML = "<div class='status error'>Backend not reachable</div>";
   }
-
-  let timeline = drug.events
-    .map(
-      e => `
-      <li>
-        <b>${e.stage}</b> by ${e.actor}<br>
-        <small>${e.time}</small><br>
-        <small>Tx: ${e.tx}</small>
-      </li>`
-    )
-    .join("");
-
-  result.innerHTML = `
-    <div class="status success">✅ Genuine Drug Verified</div>
-    <p><b>Name:</b> ${drug.name}</p>
-    <p><b>Batch:</b> ${drug.batch}</p>
-    <p><b>Current Stage:</b> ${drug.stage}</p>
-    <h4>Supply Chain Timeline</h4>
-    <ul>${timeline}</ul>
-  `;
 }
+
 
 /* =========================
    DEMO / DEV HELPERS
@@ -275,3 +254,5 @@ function resetSystem() {
     bc.innerText = "Dashboard > " + pageMap[page];
   }
 })();
+const BACKEND_URL = "http://localhost:3001";
+

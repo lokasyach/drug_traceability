@@ -1,0 +1,18 @@
+{
+  "PCM1002": {
+    "productId": "PCM1002",
+    "name": "paracetomol",
+    "batch": "PCM-2025-23",
+    "status": "Distributed",
+    "history": [
+      {
+        "stage": "Manufactured",
+        "time": "1/1/2026, 7:39:15 PM"
+      },
+      {
+        "stage": "Distributed",
+        "time": "1/1/2026, 7:39:29 PM"
+      }
+    ]
+  }
+}
